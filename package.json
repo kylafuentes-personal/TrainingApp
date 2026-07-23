@@ -1,0 +1,21 @@
+{
+  "name": "off-the-map",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Off the Map — a niche travel discovery app with an interactive 3D globe",
+  "scripts": {
+    "setup": "npm install && npm --prefix server install && npm --prefix client install && npm run seed",
+    "seed": "npm --prefix server run seed",
+    "dev": "concurrently -n server,client -c blue,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "render-build": "npm --prefix client install --include=dev && npm --prefix client run build && npm --prefix server install",
+    "render-start": "npm --prefix server start"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
