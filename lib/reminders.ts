@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { getDb, type Pet, type Owner } from "./db";
+import { all, type Pet, type Owner } from "./db";
 
 /** Reminder cadence: pet parents should re-confirm their info every 6 months. */
 export const REMINDER_DAYS = 182;
@@ -19,13 +19,11 @@ export function isStale(lastConfirmedAt: string): boolean {
 export type StaleRecord = { pet: Pet; owner: Owner; daysStale: number };
 
 /** All pets whose owner info is due for a 6-month refresh, with their owners. */
-export function findStalePets(): StaleRecord[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT p.*, o.name AS o_name, o.email AS o_email, o.phone AS o_phone
-       FROM pets p JOIN owners o ON o.id = p.owner_id`
-    )
-    .all() as (Pet & { o_name: string; o_email: string; o_phone: string | null })[];
+export async function findStalePets(): Promise<StaleRecord[]> {
+  const rows = await all<Pet & { o_name: string; o_email: string; o_phone: string | null }>(
+    `SELECT p.*, o.name AS o_name, o.email AS o_email, o.phone AS o_phone
+     FROM pets p JOIN owners o ON o.id = p.owner_id`
+  );
 
   const results: StaleRecord[] = [];
   for (const r of rows) {

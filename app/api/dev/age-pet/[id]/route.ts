@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { run } from "@/lib/db";
 import { getSessionOwnerId } from "@/lib/auth";
 
 /**
@@ -16,13 +16,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   const days = Number(new URL(req.url).searchParams.get("days") || 200);
   const petId = Number(params.id);
-  const result = getDb()
-    .prepare(
-      "UPDATE pets SET last_confirmed_at=datetime('now', ?) WHERE id=? AND owner_id=?"
-    )
-    .run(`-${days} days`, petId, ownerId);
+  const result = await run(
+    "UPDATE pets SET last_confirmed_at=datetime('now', ?) WHERE id=? AND owner_id=?",
+    [`-${days} days`, petId, ownerId]
+  );
 
-  if (result.changes === 0) {
+  if (result.rowsAffected === 0) {
     return NextResponse.json({ error: "Pet not found." }, { status: 404 });
   }
   return NextResponse.json({ ok: true, aged_days: days });

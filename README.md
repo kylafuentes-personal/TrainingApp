@@ -24,7 +24,7 @@ gentle **every-6-months reminders** to confirm the info is still right.
 ## Tech stack
 
 - **Next.js 14** (App Router, TypeScript) — pages, UI, and API routes in one app
-- **SQLite** via `better-sqlite3` — a zero-setup local database file
+- **libSQL** (`@libsql/client`) — a local SQLite file in dev, Turso in production
 - **Tailwind CSS** — the friendly, responsive look
 - **bcryptjs** + a signed HTTP-only cookie for lightweight owner sessions
 - **nodemailer** for optional reminder email
@@ -39,13 +39,38 @@ npm run dev
 
 ### Try the demo account
 
-A demo owner and pet are seeded on first run:
+A demo owner (Kyla Fuentes) and two pets (Duncan and Parker) are seeded on first run:
 
 - **Email:** `demo@petchip.example`
 - **Password:** `petchip123`
 
-The database is a single `petchip.db` file created automatically in the project
-root (it's git-ignored). Delete it to start fresh.
+Locally, with no database env vars set, the app uses a single `petchip.db` file
+created automatically in the project root (it's git-ignored). Delete it to start fresh.
+
+## Deploying a live app (Vercel + Turso)
+
+The data layer runs on [libSQL](https://github.com/tursodatabase/libsql): a local
+file in development, and **Turso** (SQLite in the cloud) in production. That combo
+deploys cleanly to Vercel's serverless runtime, which a local SQLite file cannot.
+
+1. **Create the database** with the [Turso CLI](https://docs.turso.tech):
+   ```bash
+   turso db create petchip
+   turso db show petchip            # copy the "URL" (libsql://…)
+   turso db tokens create petchip   # copy the auth token
+   ```
+2. **Import this repo into Vercel** (New Project → pick the repo).
+3. **Add environment variables** in Vercel → Settings → Environment Variables:
+   - `TURSO_DATABASE_URL` = the libsql:// URL
+   - `TURSO_AUTH_TOKEN` = the token
+   - `SESSION_SECRET` = a long random string
+   - `CRON_SECRET` = a long random string (locks down the scheduled reminder run)
+   - *(optional)* the `SMTP_*` vars to send real reminder emails
+4. **Deploy.** Tables + the demo seed are created automatically on first request.
+   The scheduled reminder job is already declared in `vercel.json` (daily).
+
+That's it — you'll get a live `https://<your-project>.vercel.app` URL with working
+accounts, saved data, and reminders.
 
 ## The 6-month reminder system
 
@@ -64,9 +89,10 @@ Trigger a scan manually against a running server:
 npm run reminders          # POSTs to http://localhost:3000/api/reminders/run
 ```
 
-To run it on a real schedule, point cron / Task Scheduler / your host's scheduler
-at that endpoint (roughly daily is plenty), and protect it by setting
-`REMINDERS_TOKEN` and sending header `x-reminders-token: <value>`.
+On Vercel this runs automatically once a day via `vercel.json` (Vercel Cron issues
+a `GET` with `Authorization: Bearer <CRON_SECRET>`). To run it elsewhere, hit the
+same endpoint on a schedule and protect it by setting `REMINDERS_TOKEN` and sending
+header `x-reminders-token: <value>`.
 
 ### Sending real reminder emails (optional)
 

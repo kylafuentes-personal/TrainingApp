@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentOwner } from "@/lib/auth";
-import { getDb, type Pet } from "@/lib/db";
+import { one, type Pet } from "@/lib/db";
 import { ProximityRadar } from "@/components/ProximityRadar";
 
 export const dynamic = "force-dynamic";
 
-export default function TrackPage({ params }: { params: { id: string } }) {
-  const owner = getCurrentOwner();
+export default async function TrackPage({ params }: { params: { id: string } }) {
+  const owner = await getCurrentOwner();
   if (!owner) redirect("/login");
 
-  const pet = getDb()
-    .prepare("SELECT * FROM pets WHERE id = ? AND owner_id = ?")
-    .get(Number(params.id), owner.id) as Pet | undefined;
+  const pet = await one<Pet>(
+    "SELECT * FROM pets WHERE id = ? AND owner_id = ?",
+    [Number(params.id), owner.id]
+  );
 
   if (!pet) notFound();
 

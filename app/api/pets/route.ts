@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { one, run } from "@/lib/db";
 import { getSessionOwnerId } from "@/lib/auth";
 
 export async function POST(req: Request) {
@@ -24,8 +24,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const db = getDb();
-  const taken = db.prepare("SELECT id FROM pets WHERE microchip_id = ?").get(microchip_id);
+  const taken = await one<{ id: number }>("SELECT id FROM pets WHERE microchip_id = ?", [microchip_id]);
   if (taken) {
     return NextResponse.json(
       { error: "That microchip ID is already registered." },
@@ -33,21 +32,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const result = db
-    .prepare(
-      `INSERT INTO pets (owner_id, name, species, breed, color, birthdate, microchip_id, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(
-      ownerId,
-      name,
-      species,
-      breed || null,
-      color || null,
-      birthdate || null,
-      microchip_id,
-      notes || null
-    );
+  const result = await run(
+    `INSERT INTO pets (owner_id, name, species, breed, color, birthdate, microchip_id, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [ownerId, name, species, breed || null, color || null, birthdate || null, microchip_id, notes || null]
+  );
 
-  return NextResponse.json({ ok: true, id: Number(result.lastInsertRowid) });
+  return NextResponse.json({ ok: true, id: result.lastInsertRowid });
 }

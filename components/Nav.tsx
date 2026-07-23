@@ -3,8 +3,8 @@ import { getCurrentOwner } from "@/lib/auth";
 import { Logo } from "./Logo";
 import { LogoutButton } from "./LogoutButton";
 
-export function Nav() {
-  const owner = getCurrentOwner();
+export async function Nav() {
+  const owner = await getCurrentOwner();
   return (
     <header className="sticky top-0 z-30 border-b border-brand-100/70 bg-brand-50/80 backdrop-blur">
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">

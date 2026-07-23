@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { one, run } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
 
 export async function POST(req: Request) {
@@ -19,16 +19,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
   }
 
-  const db = getDb();
-  const existing = db.prepare("SELECT id FROM owners WHERE email = ?").get(email);
+  const existing = await one<{ id: number }>("SELECT id FROM owners WHERE email = ?", [email]);
   if (existing) {
     return NextResponse.json({ error: "An account with that email already exists." }, { status: 409 });
   }
 
-  const result = db
-    .prepare("INSERT INTO owners (name, email, phone, password_hash) VALUES (?, ?, ?, ?)")
-    .run(name, email, phone || null, hashPassword(password));
+  const result = await run(
+    "INSERT INTO owners (name, email, phone, password_hash) VALUES (?, ?, ?, ?)",
+    [name, email, phone || null, hashPassword(password)]
+  );
 
-  createSession(Number(result.lastInsertRowid));
+  createSession(result.lastInsertRowid);
   return NextResponse.json({ ok: true });
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, type Owner } from "@/lib/db";
+import { one, type Owner } from "@/lib/db";
 import { createSession, verifyPassword } from "@/lib/auth";
 
 export async function POST(req: Request) {
@@ -11,7 +11,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
   }
 
-  const owner = getDb().prepare("SELECT * FROM owners WHERE email = ?").get(email) as Owner | undefined;
+  const owner = await one<Owner>("SELECT * FROM owners WHERE email = ?", [email]);
   if (!owner || !verifyPassword(password, owner.password_hash)) {
     return NextResponse.json({ error: "Email or password is incorrect." }, { status: 401 });
   }

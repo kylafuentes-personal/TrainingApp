@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { getDb, type Owner } from "./db";
+import { one, type Owner } from "./db";
 
 const COOKIE_NAME = "petchip_session";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
@@ -60,11 +60,11 @@ export function getSessionOwnerId(): number | null {
 }
 
 /** Returns the logged-in owner (without the password hash) or null. */
-export function getCurrentOwner(): Omit<Owner, "password_hash"> | null {
+export async function getCurrentOwner(): Promise<Omit<Owner, "password_hash"> | null> {
   const id = getSessionOwnerId();
   if (!id) return null;
-  const owner = getDb()
-    .prepare("SELECT id, name, email, phone, created_at, updated_at FROM owners WHERE id = ?")
-    .get(id) as Omit<Owner, "password_hash"> | undefined;
-  return owner ?? null;
+  return one<Omit<Owner, "password_hash">>(
+    "SELECT id, name, email, phone, created_at, updated_at FROM owners WHERE id = ?",
+    [id]
+  );
 }

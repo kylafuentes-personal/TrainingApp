@@ -1,26 +1,49 @@
-import Database from "better-sqlite3";
-import path from "node:path";
+import { createClient, type Client } from "@libsql/client";
 import bcrypt from "bcryptjs";
 
 /**
- * A single shared SQLite connection. In development Next.js re-evaluates modules
- * on hot reload, so we cache the connection on globalThis to avoid opening the
- * database file many times.
+ * Database access, backed by libSQL (Turso in production, a local file in dev).
+ *
+ * - In production, set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN (from `turso db show`).
+ * - Locally, with neither set, it uses a plain `file:petchip.db` — zero setup.
+ *
+ * The client is async, so callers use the `one` / `all` / `run` helpers below
+ * (all return promises). Schema + demo seed run once on first access.
  */
-const globalForDb = globalThis as unknown as { petchipDb?: Database.Database };
+const globalForDb = globalThis as unknown as {
+  petchipClient?: Client;
+  petchipReady?: Promise<void>;
+};
 
-function createDb(): Database.Database {
-  const file = process.env.PETCHIP_DB_PATH || path.join(process.cwd(), "petchip.db");
-  const db = new Database(file);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  migrate(db);
-  seed(db);
-  return db;
+function rawClient(): Client {
+  if (!globalForDb.petchipClient) {
+    const url = process.env.TURSO_DATABASE_URL || "file:petchip.db";
+    globalForDb.petchipClient = createClient({
+      url,
+      authToken: process.env.TURSO_AUTH_TOKEN,
+      intMode: "number",
+    });
+  }
+  return globalForDb.petchipClient;
 }
 
-function migrate(db: Database.Database) {
-  db.exec(`
+/** Returns a ready-to-use client, running migrations + seed exactly once. */
+export async function getDb(): Promise<Client> {
+  const client = rawClient();
+  if (!globalForDb.petchipReady) {
+    globalForDb.petchipReady = init(client);
+  }
+  await globalForDb.petchipReady;
+  return client;
+}
+
+async function init(client: Client) {
+  await migrate(client);
+  await seed(client);
+}
+
+async function migrate(client: Client) {
+  await client.executeMultiple(`
     CREATE TABLE IF NOT EXISTS owners (
       id            INTEGER PRIMARY KEY AUTOINCREMENT,
       name          TEXT NOT NULL,
@@ -54,50 +77,66 @@ function migrate(db: Database.Database) {
 }
 
 /** Seed one friendly demo account so the app is explorable on first run. */
-function seed(db: Database.Database) {
-  const count = db.prepare("SELECT COUNT(*) AS c FROM owners").get() as { c: number };
-  if (count.c > 0) return;
+async function seed(client: Client) {
+  const existing = await client.execute("SELECT COUNT(*) AS c FROM owners");
+  if ((existing.rows[0] as unknown as { c: number }).c > 0) return;
 
-  const hash = bcrypt.hashSync("petchip123", 10);
-  const owner = db
-    .prepare(
-      "INSERT INTO owners (name, email, phone, password_hash) VALUES (?, ?, ?, ?)"
-    )
-    .run("Kyla Fuentes", "demo@petchip.example", "+1 (555) 018-2245", hash);
+  try {
+    const hash = bcrypt.hashSync("petchip123", 10);
+    const owner = await client.execute({
+      sql: "INSERT INTO owners (name, email, phone, password_hash) VALUES (?, ?, ?, ?)",
+      args: ["Kyla Fuentes", "demo@petchip.example", "+1 (555) 018-2245", hash],
+    });
+    const ownerId = Number(owner.lastInsertRowid);
 
-  const insertPet = db.prepare(
-    `INSERT INTO pets (owner_id, name, species, breed, color, birthdate, microchip_id, notes, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
-  insertPet.run(
-    owner.lastInsertRowid,
-    "Duncan",
-    "Dog",
-    "Goldendoodle",
-    "Apricot",
-    "2021-04-12",
-    "985-1120-0043-7781",
-    "Loves tennis balls. Slightly afraid of vacuum cleaners.",
-    "safe"
-  );
-  insertPet.run(
-    owner.lastInsertRowid,
-    "Parker",
-    "Dog",
-    "Goldendoodle",
-    "Cream",
-    "2022-08-03",
-    "985-1120-0055-2210",
-    "Best buddies with Duncan. Comes running for cheese.",
-    "safe"
-  );
+    await client.batch(
+      [
+        {
+          sql: `INSERT INTO pets (owner_id, name, species, breed, color, birthdate, microchip_id, notes, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [ownerId, "Duncan", "Dog", "Goldendoodle", "Apricot", "2021-04-12", "985-1120-0043-7781", "Loves tennis balls. Slightly afraid of vacuum cleaners.", "safe"],
+        },
+        {
+          sql: `INSERT INTO pets (owner_id, name, species, breed, color, birthdate, microchip_id, notes, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [ownerId, "Parker", "Dog", "Goldendoodle", "Cream", "2022-08-03", "985-1120-0055-2210", "Best buddies with Duncan. Comes running for cheese.", "safe"],
+        },
+      ],
+      "write"
+    );
+  } catch (err) {
+    // A concurrent cold-start may have seeded first (UNIQUE conflict) — that's fine.
+    console.warn("[db] seed skipped:", (err as Error).message);
+  }
 }
 
-export function getDb(): Database.Database {
-  if (!globalForDb.petchipDb) {
-    globalForDb.petchipDb = createDb();
-  }
-  return globalForDb.petchipDb;
+// ---- Query helpers (thin async wrappers over client.execute) ----
+
+/** Returns the first row typed as T, or null. */
+export async function one<T>(sql: string, args: (string | number | null)[] = []): Promise<T | null> {
+  const db = await getDb();
+  const rs = await db.execute({ sql, args });
+  return (rs.rows[0] as unknown as T) ?? null;
+}
+
+/** Returns all rows typed as T. */
+export async function all<T>(sql: string, args: (string | number | null)[] = []): Promise<T[]> {
+  const db = await getDb();
+  const rs = await db.execute({ sql, args });
+  return rs.rows as unknown as T[];
+}
+
+/** Runs a write; returns the new row id and how many rows changed. */
+export async function run(
+  sql: string,
+  args: (string | number | null)[] = []
+): Promise<{ lastInsertRowid: number; rowsAffected: number }> {
+  const db = await getDb();
+  const rs = await db.execute({ sql, args });
+  return {
+    lastInsertRowid: rs.lastInsertRowid != null ? Number(rs.lastInsertRowid) : 0,
+    rowsAffected: rs.rowsAffected,
+  };
 }
 
 // ---- Types ----

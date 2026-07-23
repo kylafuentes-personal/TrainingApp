@@ -1,20 +1,21 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentOwner } from "@/lib/auth";
-import { getDb, type Pet } from "@/lib/db";
+import { all, type Pet } from "@/lib/db";
 import { isStale } from "@/lib/reminders";
 import { PetCard } from "@/components/PetCard";
 import { ReminderBanner } from "@/components/ReminderBanner";
 
 export const dynamic = "force-dynamic";
 
-export default function DashboardPage() {
-  const owner = getCurrentOwner();
+export default async function DashboardPage() {
+  const owner = await getCurrentOwner();
   if (!owner) redirect("/login");
 
-  const pets = getDb()
-    .prepare("SELECT * FROM pets WHERE owner_id = ? ORDER BY created_at DESC")
-    .all(owner.id) as Pet[];
+  const pets = await all<Pet>(
+    "SELECT * FROM pets WHERE owner_id = ? ORDER BY created_at DESC",
+    [owner.id]
+  );
 
   const stalePets = pets.filter((p) => isStale(p.last_confirmed_at));
 

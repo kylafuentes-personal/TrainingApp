@@ -25,8 +25,8 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export default function HomePage() {
-  const owner = getCurrentOwner();
+export default async function HomePage() {
+  const owner = await getCurrentOwner();
   const primaryHref = owner ? "/dashboard" : "/register";
   const primaryLabel = owner ? "Go to my pets" : "Register my pet";
 

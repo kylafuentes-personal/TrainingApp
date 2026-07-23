@@ -5,18 +5,28 @@ import { findStalePets, sendReminderEmail } from "@/lib/reminders";
  * Scans for pets whose owner info hasn't been confirmed in ~6 months and sends
  * a reminder for each (email if SMTP is configured, otherwise logged).
  *
- * Wire this to a real scheduler (cron / Task Scheduler / a hosting cron) to run
- * it periodically. Protect it by setting REMINDERS_TOKEN and sending the header
- * `x-reminders-token: <value>` — when the env var is unset the endpoint is open
- * for easy local testing.
+ * Runs on a schedule via Vercel Cron (see vercel.json), which issues a GET with
+ * `Authorization: Bearer <CRON_SECRET>`. You can also POST it manually with
+ * header `x-reminders-token: <REMINDERS_TOKEN>`. When neither secret env var is
+ * set, the endpoint is open for easy local testing.
  */
-export async function POST(req: Request) {
-  const required = process.env.REMINDERS_TOKEN;
-  if (required && req.headers.get("x-reminders-token") !== required) {
+function authorized(req: Request): boolean {
+  const cronSecret = process.env.CRON_SECRET;
+  if (cronSecret && req.headers.get("authorization") === `Bearer ${cronSecret}`) return true;
+
+  const token = process.env.REMINDERS_TOKEN;
+  if (token && req.headers.get("x-reminders-token") === token) return true;
+
+  // Open only when no secret is configured (local dev).
+  return !cronSecret && !token;
+}
+
+async function handle(req: Request) {
+  if (!authorized(req)) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
-  const stale = findStalePets();
+  const stale = await findStalePets();
   let emailed = 0;
   for (const record of stale) {
     if (await sendReminderEmail(record)) emailed++;
@@ -34,4 +44,12 @@ export async function POST(req: Request) {
       days_since_confirmed: s.daysStale,
     })),
   });
+}
+
+export async function GET(req: Request) {
+  return handle(req);
+}
+
+export async function POST(req: Request) {
+  return handle(req);
 }

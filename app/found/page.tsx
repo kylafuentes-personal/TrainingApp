@@ -1,4 +1,4 @@
-import { getDb, type Pet, type Owner } from "@/lib/db";
+import { one, type Pet } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -6,16 +6,15 @@ const EMOJI: Record<string, string> = { Dog: "🐶", Cat: "🐱", Rabbit: "🐰"
 
 type Row = Pet & { o_name: string; o_email: string; o_phone: string | null };
 
-export default function FoundPage({ searchParams }: { searchParams: { chip?: string } }) {
+export default async function FoundPage({ searchParams }: { searchParams: { chip?: string } }) {
   const chip = (searchParams.chip ?? "").trim();
-  let row: Row | undefined;
+  let row: Row | null = null;
   if (chip) {
-    row = getDb()
-      .prepare(
-        `SELECT p.*, o.name AS o_name, o.email AS o_email, o.phone AS o_phone
-         FROM pets p JOIN owners o ON o.id = p.owner_id WHERE p.microchip_id = ?`
-      )
-      .get(chip) as Row | undefined;
+    row = await one<Row>(
+      `SELECT p.*, o.name AS o_name, o.email AS o_email, o.phone AS o_phone
+       FROM pets p JOIN owners o ON o.id = p.owner_id WHERE p.microchip_id = ?`,
+      [chip]
+    );
   }
 
   return (
