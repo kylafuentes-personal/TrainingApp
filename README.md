@@ -23,27 +23,40 @@ to see real traveler-submitted photos and tips, and add your own finds.
 
 Requires Node.js 18+.
 
-### 1. Backend
+### Quick start (one command)
+
+From the repository root:
 
 ```bash
-cd server
-npm install
-npm run seed   # populates SQLite with example places (data.db)
-npm run dev    # starts the API on http://localhost:4000
+npm run setup   # installs root, server, and client deps, then seeds the DB
+npm run dev     # starts BOTH the API (:4000) and the web app (:5173) together
 ```
 
-### 2. Frontend
+Then open **http://localhost:5173**. The Vite dev server proxies `/api` and
+`/uploads` to the backend, so you only need the one URL. Press `Ctrl+C` once to
+stop both.
 
-In a second terminal:
+Handy root scripts:
+
+| Command             | What it does                                  |
+|---------------------|-----------------------------------------------|
+| `npm run setup`     | Install all deps + seed the example places    |
+| `npm run dev`       | Run server + client together (color-labelled) |
+| `npm run seed`      | Re-seed / reset the database                  |
+| `npm run dev:server`| Run just the API                              |
+| `npm run dev:client`| Run just the web app                          |
+
+### Manual (two terminals)
+
+If you prefer to run them separately:
 
 ```bash
-cd client
-npm install
-npm run dev    # starts the app on http://localhost:5173
-```
+# terminal 1 — backend
+cd server && npm install && npm run seed && npm run dev   # http://localhost:4000
 
-Open http://localhost:5173 — the Vite dev server proxies `/api` and `/uploads`
-requests to the backend on port 4000.
+# terminal 2 — frontend
+cd client && npm install && npm run dev                   # http://localhost:5173
+```
 
 ## Project structure
 

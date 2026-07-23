@@ -32,9 +32,9 @@ export interface Place {
 }
 
 export const CATEGORY_META: Record<Category, { label: string; color: string; emoji: string }> = {
-  "hidden-gem": { label: "Hidden Gem", color: "#f2c14e", emoji: "\u{1F48E}" },
-  "off-beat-stay": { label: "Off-beat Stay", color: "#ef6f6c", emoji: "\u{1F3D5}️" },
-  "local-eat": { label: "Local Eat", color: "#7fd9a4", emoji: "\u{1F372}" },
-  viewpoint: { label: "Viewpoint", color: "#6fb8f2", emoji: "\u{1F5FB}" },
-  experience: { label: "Experience", color: "#c792ea", emoji: "✨" },
+  "off-beat-stay": { label: "Places to Stay", color: "#ef6f6c", emoji: "\u{1F3D5}️" },
+  "local-eat": { label: "Local Eats", color: "#7fd9a4", emoji: "\u{1F372}" },
+  "hidden-gem": { label: "Hidden Gems", color: "#f2c14e", emoji: "\u{1F48E}" },
+  experience: { label: "Experiences", color: "#c792ea", emoji: "✨" },
+  viewpoint: { label: "View Points", color: "#6fb8f2", emoji: "\u{1F5FB}" },
 };

@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import Globe from "globe.gl";
 import type { GlobeInstance } from "globe.gl";
-import * as THREE from "three";
 import type { Place } from "../types";
 import { CATEGORY_META } from "../types";
 
@@ -11,46 +10,78 @@ interface Props {
   onSelect: (place: Place) => void;
 }
 
+/** Convert a #rrggbb hex to an `rgba(r,g,b,a)` string. */
+function rgba(hex: string, alpha: number): string {
+  const h = hex.replace("#", "");
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 export default function GlobeView({ places, selectedId, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const globeRef = useRef<GlobeInstance | null>(null);
   const onSelectRef = useRef(onSelect);
+  const selectedIdRef = useRef<number | null>(selectedId);
   onSelectRef.current = onSelect;
+  selectedIdRef.current = selectedId;
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
+    const isSelected = (d: object) => (d as Place).id === selectedIdRef.current;
+
     const globe = new Globe(el)
       .backgroundColor("rgba(0,0,0,0)")
+      .globeImageUrl("/globe/earth-blue-marble.jpg")
+      .bumpImageUrl("/globe/earth-topology.png")
+      .backgroundImageUrl("/globe/night-sky.png")
       .showAtmosphere(true)
       .atmosphereColor("#7fb8ff")
-      .atmosphereAltitude(0.2)
-      .showGraticules(true)
+      .atmosphereAltitude(0.18)
+      .showGraticules(false)
       .pointOfView({ lat: 20, lng: 10, altitude: 2.4 });
 
-    globe.globeMaterial(
-      new THREE.MeshPhongMaterial({
-        color: new THREE.Color("#0e2140"),
-        emissive: new THREE.Color("#050b18"),
-        shininess: 6,
-      })
-    );
-
+    // Glossy category-colored dots that lift and enlarge when selected.
     globe
       .pointLat((d: object) => (d as Place).lat)
       .pointLng((d: object) => (d as Place).lng)
       .pointColor((d: object) => CATEGORY_META[(d as Place).category].color)
-      .pointAltitude(0.012)
-      .pointRadius(0.45)
+      .pointAltitude((d: object) => (isSelected(d) ? 0.045 : 0.02))
+      .pointRadius((d: object) => (isSelected(d) ? 0.8 : 0.5))
+      .pointResolution(24)
       .pointLabel(
-        (d: object) => `<div style="font: 600 13px system-ui; padding:2px 4px;">
+        (d: object) => `<div style="
+              font: 600 13px system-ui;
+              background: rgba(10,16,28,.9);
+              color: #fff;
+              padding: 6px 10px;
+              border-radius: 8px;
+              border: 1px solid ${CATEGORY_META[(d as Place).category].color};
+              box-shadow: 0 4px 14px rgba(0,0,0,.4);
+              white-space: nowrap;">
             ${CATEGORY_META[(d as Place).category].emoji} ${(d as Place).name}<br/>
-            <span style="opacity:.75; font-weight:400">${(d as Place).city ? (d as Place).city + ", " : ""}${(d as Place).country}</span>
+            <span style="opacity:.7; font-weight:400">${(d as Place).city ? (d as Place).city + ", " : ""}${(d as Place).country}</span>
           </div>`
       )
       .onPointClick((d: object) => onSelectRef.current(d as Place))
       .enablePointerInteraction(true);
+
+    // Pulsing "radar ping" halo under each pin, in its category color.
+    globe
+      .ringLat((d: object) => (d as Place).lat)
+      .ringLng((d: object) => (d as Place).lng)
+      .ringAltitude(0.011)
+      .ringResolution(64)
+      .ringColor((d: object) => {
+        const color = CATEGORY_META[(d as Place).category].color;
+        return (t: number) => rgba(color, 1 - t);
+      })
+      .ringMaxRadius((d: object) => (isSelected(d) ? 5 : 2.6))
+      .ringPropagationSpeed((d: object) => (isSelected(d) ? 3 : 1.6))
+      .ringRepeatPeriod((d: object) => (isSelected(d) ? 800 : 1600));
 
     const controls = globe.controls();
     controls.autoRotate = true;
@@ -77,9 +108,14 @@ export default function GlobeView({ places, selectedId, onSelect }: Props) {
     };
   }, []);
 
+  // Feed data to both the dots and the rings (re-run when selection changes so
+  // the selected pin's enlarged dot + faster halo are re-evaluated).
   useEffect(() => {
-    globeRef.current?.pointsData(places);
-  }, [places]);
+    const globe = globeRef.current;
+    if (!globe) return;
+    globe.pointsData(places);
+    globe.ringsData(places);
+  }, [places, selectedId]);
 
   useEffect(() => {
     const globe = globeRef.current;

@@ -7,7 +7,7 @@ interface Props {
   counts: Record<string, number>;
 }
 
-const CATEGORIES: (Category | "all")[] = ["all", "hidden-gem", "off-beat-stay", "local-eat", "viewpoint", "experience"];
+const CATEGORIES: (Category | "all")[] = ["all", "off-beat-stay", "local-eat", "hidden-gem", "experience", "viewpoint"];
 
 export default function CategoryFilter({ value, onChange, counts }: Props) {
   return (
