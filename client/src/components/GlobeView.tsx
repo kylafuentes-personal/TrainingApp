@@ -8,6 +8,8 @@ interface Props {
   places: Place[];
   selectedId: number | null;
   onSelect: (place: Place) => void;
+  picking?: boolean;
+  onGlobePick?: (lat: number, lng: number) => void;
 }
 
 /** Convert a #rrggbb hex to an `rgba(r,g,b,a)` string. */
@@ -19,13 +21,17 @@ function rgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-export default function GlobeView({ places, selectedId, onSelect }: Props) {
+export default function GlobeView({ places, selectedId, onSelect, picking = false, onGlobePick }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const globeRef = useRef<GlobeInstance | null>(null);
   const onSelectRef = useRef(onSelect);
   const selectedIdRef = useRef<number | null>(selectedId);
+  const pickingRef = useRef(picking);
+  const onGlobePickRef = useRef(onGlobePick);
   onSelectRef.current = onSelect;
   selectedIdRef.current = selectedId;
+  pickingRef.current = picking;
+  onGlobePickRef.current = onGlobePick;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -66,7 +72,14 @@ export default function GlobeView({ places, selectedId, onSelect }: Props) {
             <span style="opacity:.7; font-weight:400">${(d as Place).city ? (d as Place).city + ", " : ""}${(d as Place).country}</span>
           </div>`
       )
-      .onPointClick((d: object) => onSelectRef.current(d as Place))
+      .onPointClick((d: object) => {
+        const p = d as Place;
+        if (pickingRef.current) onGlobePickRef.current?.(p.lat, p.lng);
+        else onSelectRef.current(p);
+      })
+      .onGlobeClick((coords: { lat: number; lng: number }) => {
+        if (pickingRef.current) onGlobePickRef.current?.(coords.lat, coords.lng);
+      })
       .enablePointerInteraction(true);
 
     // Pulsing "radar ping" halo under each pin, in its category color.
@@ -126,6 +139,16 @@ export default function GlobeView({ places, selectedId, onSelect }: Props) {
     controls.autoRotate = false;
     globe.pointOfView({ lat: place.lat, lng: place.lng, altitude: 1.4 }, 1200);
   }, [selectedId, places]);
+
+  // While the user is picking a location, stop the globe spinning and show a
+  // crosshair so it's clear they should click a spot.
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe) return;
+    if (picking) globe.controls().autoRotate = false;
+    const el = containerRef.current;
+    if (el) el.style.cursor = picking ? "crosshair" : "";
+  }, [picking]);
 
   return <div ref={containerRef} className="globe-container" />;
 }

@@ -478,6 +478,88 @@
   margin-top: -6px;
 }
 
+/* Location finder */
+.loc-field {
+  position: relative;
+}
+.loc-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.loc-row input {
+  flex: 1;
+}
+.pick-btn {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0 12px;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+.loc-suggest {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-top: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.loc-suggest div {
+  padding: 8px 10px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text);
+}
+.loc-suggest div:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.loc-suggest .muted {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.coords-details summary {
+  font-size: 12px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.coords-details[open] summary {
+  margin-bottom: 8px;
+}
+
+/* Pick-on-globe banner */
+.pick-banner {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--accent);
+  color: #06111f;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  z-index: 35;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+.pick-banner button {
+  margin-left: 12px;
+  background: rgba(6, 17, 31, 0.25);
+  border: none;
+  color: #06111f;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 720px) {
   .place-list {

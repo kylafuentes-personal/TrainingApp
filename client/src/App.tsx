@@ -6,7 +6,15 @@ import CategoryFilter from "./components/CategoryFilter";
 import PlaceDetail from "./components/PlaceDetail";
 import AddPlaceForm from "./components/AddPlaceForm";
 import { fetchPlaces } from "./api";
+import { nearestCity } from "./geo";
 import type { Category, Place } from "./types";
+
+export interface PickedLocation {
+  lat: number;
+  lng: number;
+  city: string;
+  country: string;
+}
 
 export default function App() {
   const [places, setPlaces] = useState<Place[]>([]);
@@ -16,6 +24,8 @@ export default function App() {
   const [category, setCategory] = useState<Category | "all">("all");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [pickedLocation, setPickedLocation] = useState<PickedLocation | null>(null);
 
   useEffect(() => {
     fetchPlaces()
@@ -61,6 +71,12 @@ export default function App() {
     setSelectedId(place.id);
   }
 
+  function handleGlobePick(lat: number, lng: number) {
+    const near = nearestCity(lat, lng);
+    setPickedLocation({ lat, lng, city: near?.n ?? "", country: near?.c ?? "" });
+    setPicking(false);
+  }
+
   return (
     <div className="app">
       <header className="topbar">
@@ -82,7 +98,20 @@ export default function App() {
       <CategoryFilter value={category} onChange={setCategory} counts={counts} />
 
       <main className="main">
-        <GlobeView places={filteredPlaces} selectedId={selectedId} onSelect={handleSelect} />
+        <GlobeView
+          places={filteredPlaces}
+          selectedId={selectedId}
+          onSelect={handleSelect}
+          picking={picking}
+          onGlobePick={handleGlobePick}
+        />
+
+        {picking && (
+          <div className="pick-banner">
+            📍 Click anywhere on the globe to drop the pin
+            <button onClick={() => setPicking(false)}>Cancel</button>
+          </div>
+        )}
 
         {loading && <div className="overlay-note">Loading the map…</div>}
         {loadError && (
@@ -118,7 +147,16 @@ export default function App() {
         )}
       </main>
 
-      {showAddForm && <AddPlaceForm onClose={() => setShowAddForm(false)} onCreated={handleCreated} />}
+      {showAddForm && (
+        <AddPlaceForm
+          hidden={picking}
+          onClose={() => setShowAddForm(false)}
+          onCreated={handleCreated}
+          onRequestPick={() => setPicking(true)}
+          pickedLocation={pickedLocation}
+          onConsumePicked={() => setPickedLocation(null)}
+        />
+      )}
     </div>
   );
 }

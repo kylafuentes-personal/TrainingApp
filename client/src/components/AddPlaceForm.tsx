@@ -1,22 +1,38 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CATEGORY_META } from "../types";
 import type { Category, Place } from "../types";
 import { createPlace } from "../api";
+import { searchCities } from "../geo";
+import type { City } from "../geo";
 
 interface Props {
+  hidden?: boolean;
   onClose: () => void;
   onCreated: (place: Place) => void;
+  onRequestPick: () => void;
+  pickedLocation: { lat: number; lng: number; city: string; country: string } | null;
+  onConsumePicked: () => void;
 }
 
 const CATEGORY_OPTIONS = Object.keys(CATEGORY_META) as Category[];
 
-export default function AddPlaceForm({ onClose, onCreated }: Props) {
+export default function AddPlaceForm({
+  hidden = false,
+  onClose,
+  onCreated,
+  onRequestPick,
+  pickedLocation,
+  onConsumePicked,
+}: Props) {
   const [name, setName] = useState("");
-  const [category, setCategory] = useState<Category>("hidden-gem");
+  const [category, setCategory] = useState<Category>("off-beat-stay");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
+  const [addr, setAddr] = useState("");
+  const [suggestions, setSuggestions] = useState<City[]>([]);
+  const [showSuggest, setShowSuggest] = useState(false);
   const [description, setDescription] = useState("");
   const [vibeTags, setVibeTags] = useState("");
   const [submittedBy, setSubmittedBy] = useState("");
@@ -27,7 +43,35 @@ export default function AddPlaceForm({ onClose, onCreated }: Props) {
 
   const latNum = Number(lat);
   const lngNum = Number(lng);
-  const coordsValid = lat !== "" && lng !== "" && !Number.isNaN(latNum) && !Number.isNaN(lngNum) && latNum >= -90 && latNum <= 90 && lngNum >= -180 && lngNum <= 180;
+  const coordsValid =
+    lat !== "" && lng !== "" && !Number.isNaN(latNum) && !Number.isNaN(lngNum) && latNum >= -90 && latNum <= 90 && lngNum >= -180 && lngNum <= 180;
+
+  // When a spot is picked on the globe, fill in the location fields.
+  useEffect(() => {
+    if (!pickedLocation) return;
+    setLat(pickedLocation.lat.toFixed(4));
+    setLng(pickedLocation.lng.toFixed(4));
+    if (pickedLocation.city) setCity(pickedLocation.city);
+    if (pickedLocation.country) setCountry(pickedLocation.country);
+    setAddr(pickedLocation.city ? `near ${pickedLocation.city}, ${pickedLocation.country}` : `${pickedLocation.lat.toFixed(3)}, ${pickedLocation.lng.toFixed(3)}`);
+    setShowSuggest(false);
+    onConsumePicked();
+  }, [pickedLocation, onConsumePicked]);
+
+  function handleAddrChange(value: string) {
+    setAddr(value);
+    setSuggestions(searchCities(value));
+    setShowSuggest(true);
+  }
+
+  function selectCity(c: City) {
+    setAddr(`${c.n}, ${c.c}`);
+    setCity(c.n);
+    setCountry(c.c);
+    setLat(c.lat.toFixed(4));
+    setLng(c.lng.toFixed(4));
+    setShowSuggest(false);
+  }
 
   function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []).slice(0, 6);
@@ -37,7 +81,7 @@ export default function AddPlaceForm({ onClose, onCreated }: Props) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !country.trim() || !description.trim() || !coordsValid) {
-      setError("Please fill in name, country, description, and a valid latitude/longitude.");
+      setError("Please fill in a name, description, and a location (search a city or click the globe).");
       return;
     }
     setSubmitting(true);
@@ -66,7 +110,7 @@ export default function AddPlaceForm({ onClose, onCreated }: Props) {
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" style={hidden ? { display: "none" } : undefined} onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <button className="detail-close" onClick={onClose} aria-label="Close">
           ✕
@@ -91,6 +135,34 @@ export default function AddPlaceForm({ onClose, onCreated }: Props) {
             </select>
           </label>
 
+          <label>
+            Where is it?*
+            <div className="loc-field">
+              <div className="loc-row">
+                <input
+                  value={addr}
+                  onChange={(e) => handleAddrChange(e.target.value)}
+                  onFocus={() => addr && setShowSuggest(true)}
+                  placeholder="Type a city… e.g. Fukuoka"
+                  autoComplete="off"
+                />
+                <button type="button" className="pick-btn" onClick={onRequestPick}>
+                  📍 Click the globe
+                </button>
+              </div>
+              {showSuggest && suggestions.length > 0 && (
+                <div className="loc-suggest">
+                  {suggestions.map((c, i) => (
+                    <div key={`${c.n}-${c.c}-${i}`} onClick={() => selectCity(c)}>
+                      <strong>{c.n}</strong> <span className="muted">{c.c}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </label>
+          <p className="hint">Search a major city, or click the globe to drop the pin anywhere — coordinates fill in for you.</p>
+
           <div className="form-row">
             <label>
               Country*
@@ -102,29 +174,19 @@ export default function AddPlaceForm({ onClose, onCreated }: Props) {
             </label>
           </div>
 
-          <div className="form-row">
-            <label>
-              Latitude*
-              <input
-                value={lat}
-                onChange={(e) => setLat(e.target.value)}
-                placeholder="e.g. 41.0082"
-                inputMode="decimal"
-                required
-              />
-            </label>
-            <label>
-              Longitude*
-              <input
-                value={lng}
-                onChange={(e) => setLng(e.target.value)}
-                placeholder="e.g. 28.9784"
-                inputMode="decimal"
-                required
-              />
-            </label>
-          </div>
-          <p className="hint">Tip: search "[place name] coordinates" or long-press it in Google Maps to copy lat/lng.</p>
+          <details className="coords-details">
+            <summary>Coordinates (auto-filled — click to fine-tune)</summary>
+            <div className="form-row">
+              <label>
+                Latitude*
+                <input value={lat} onChange={(e) => setLat(e.target.value)} placeholder="e.g. 41.0082" inputMode="decimal" required />
+              </label>
+              <label>
+                Longitude*
+                <input value={lng} onChange={(e) => setLng(e.target.value)} placeholder="e.g. 28.9784" inputMode="decimal" required />
+              </label>
+            </div>
+          </details>
 
           <label>
             Description*
