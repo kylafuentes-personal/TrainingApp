@@ -262,7 +262,7 @@ const clear = db.transaction(() => {
   db.exec("DELETE FROM tips; DELETE FROM photos; DELETE FROM places;");
 });
 
-const seed = db.transaction(() => {
+const insertAll = db.transaction(() => {
   for (const p of places) {
     const info = insertPlace.run({
       name: p.name,
@@ -286,7 +286,23 @@ const seed = db.transaction(() => {
   }
 });
 
-clear();
-seed();
+/** Wipe and re-insert the example places. Used by `npm run seed`. */
+export function runSeed(): number {
+  clear();
+  insertAll();
+  return places.length;
+}
 
-console.log(`Seeded ${places.length} places.`);
+/** Seed only when the places table is empty (safe to call on every boot). */
+export function seedIfEmpty(): number {
+  const { count } = db.prepare<[], { count: number }>("SELECT COUNT(*) AS count FROM places").get()!;
+  if (count > 0) return 0;
+  insertAll();
+  return places.length;
+}
+
+// Allow running directly: `tsx src/seed.ts`
+if (require.main === module) {
+  const n = runSeed();
+  console.log(`Seeded ${n} places.`);
+}

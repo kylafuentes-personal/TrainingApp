@@ -14,7 +14,7 @@ to see real traveler-submitted photos and tips, and add your own finds.
 
 - Interactive 3D globe with a pin per place, color-coded by category
 - Search by name, country, city, description, or vibe tag
-- Filter by category: Hidden Gem, Off-beat Stay, Local Eat, Viewpoint, Experience
+- Filter by category: Places to Stay, Local Eats, Hidden Gems, Experiences, View Points
 - Place detail panel with a photo gallery, vibe tags, price hint, and community tips
 - "Add a place" form so travelers can submit their own niche spots with real uploaded photos
 - Seeded with 15 example niche places/stays around the world to start
@@ -57,6 +57,30 @@ cd server && npm install && npm run seed && npm run dev   # http://localhost:400
 # terminal 2 — frontend
 cd client && npm install && npm run dev                   # http://localhost:5173
 ```
+
+## Deploy to a live URL (Render)
+
+The app is set up to deploy as a **single web service** — the Express server serves
+both the API and the built React app, so it's one URL with no separate frontend host.
+A [`render.yaml`](./render.yaml) blueprint is included, so no terminal or CLI is needed.
+
+1. Push this repo to GitHub (it already is if you're reading this there).
+2. Create a free account at [render.com](https://render.com) and click **New → Blueprint**.
+3. Connect your GitHub and pick this repository. Render reads `render.yaml` and
+   proposes a web service named **off-the-map** — click **Apply**.
+4. Wait for the first build (~5–10 min). When it's live, Render gives you a URL like
+   `https://off-the-map.onrender.com`. That's your app.
+
+**How it builds:** `npm run render-build` installs deps and builds the client;
+`npm run render-start` runs the server, which serves the client and API together on
+Render's `PORT`. The database auto-seeds the 15 example places on first boot.
+
+**Free-tier notes:**
+- The service **sleeps after ~15 min idle** and takes ~30s to wake on the next visit.
+- The disk is **ephemeral**: the seed places always reappear (auto-seed on boot), but
+  **photos and places that visitors add are reset on each redeploy/restart**. To make
+  user submissions persistent, upgrade to a paid instance with a disk, or move uploads
+  to object storage (S3 / Cloudflare R2) — see the Notes section.
 
 ## Project structure
 
