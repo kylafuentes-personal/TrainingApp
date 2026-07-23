@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Pet } from "@/lib/db";
 import { StatusBadge } from "./StatusBadge";
+import { PetAvatar } from "./PetAvatar";
+import { PhotoPicker } from "./PhotoPicker";
 
 const SPECIES = ["Dog", "Cat", "Rabbit", "Bird", "Other"];
 const EMOJI: Record<string, string> = { Dog: "🐶", Cat: "🐱", Rabbit: "🐰", Bird: "🐦", Other: "🐾" };
@@ -24,6 +26,7 @@ export function PetManager({
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(pet.photo_url);
   const isLost = pet.status === "lost";
 
   async function call(url: string, options: RequestInit) {
@@ -46,7 +49,7 @@ export function PetManager({
     const ok = await call(`/api/pets/${pet.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.fromEntries(form.entries())),
+      body: JSON.stringify({ ...Object.fromEntries(form.entries()), photo_url: photo }),
     });
     if (ok) setEditing(false);
   }
@@ -100,9 +103,7 @@ export function PetManager({
 
       <div className="card">
         <div className="flex items-center gap-4">
-          <div className="grid h-16 w-16 place-items-center rounded-2xl bg-brand-100 text-4xl">
-            {EMOJI[pet.species] || "🐾"}
-          </div>
+          <PetAvatar photoUrl={pet.photo_url} emoji={EMOJI[pet.species] || "🐾"} size="h-16 w-16" text="text-4xl" />
           <div>
             <h1 className="text-2xl font-extrabold text-slate-900">{pet.name}</h1>
             <p className="text-sm text-slate-500">
@@ -158,6 +159,7 @@ export function PetManager({
           </>
         ) : (
           <form onSubmit={onSaveEdit} className="mt-6 space-y-4">
+            <PhotoPicker value={photo} onChange={setPhoto} emoji={EMOJI[pet.species] || "🐾"} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Pet’s name" name="name" defaultValue={pet.name} required />
               <div>

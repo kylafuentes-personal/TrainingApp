@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { one, run } from "@/lib/db";
 import { getSessionOwnerId } from "@/lib/auth";
+import { normalizePhoto } from "@/lib/photos";
 
 export async function POST(req: Request) {
   const ownerId = getSessionOwnerId();
@@ -24,6 +25,11 @@ export async function POST(req: Request) {
     );
   }
 
+  const photo = normalizePhoto(body?.photo_url);
+  if (!photo.ok) {
+    return NextResponse.json({ error: photo.error }, { status: 400 });
+  }
+
   const taken = await one<{ id: number }>("SELECT id FROM pets WHERE microchip_id = ?", [microchip_id]);
   if (taken) {
     return NextResponse.json(
@@ -33,9 +39,9 @@ export async function POST(req: Request) {
   }
 
   const result = await run(
-    `INSERT INTO pets (owner_id, name, species, breed, color, birthdate, microchip_id, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [ownerId, name, species, breed || null, color || null, birthdate || null, microchip_id, notes || null]
+    `INSERT INTO pets (owner_id, name, species, breed, color, birthdate, microchip_id, notes, photo_url)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [ownerId, name, species, breed || null, color || null, birthdate || null, microchip_id, notes || null, photo.value]
   );
 
   return NextResponse.json({ ok: true, id: result.lastInsertRowid });

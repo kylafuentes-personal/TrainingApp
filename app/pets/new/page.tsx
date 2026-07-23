@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PhotoPicker } from "@/components/PhotoPicker";
 
 const SPECIES = ["Dog", "Cat", "Rabbit", "Bird", "Other"];
 
@@ -10,6 +11,7 @@ export default function NewPetPage() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -19,7 +21,7 @@ export default function NewPetPage() {
     const res = await fetch("/api/pets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.fromEntries(form.entries())),
+      body: JSON.stringify({ ...Object.fromEntries(form.entries()), photo_url: photo }),
     });
     setLoading(false);
     if (!res.ok) {
@@ -53,6 +55,7 @@ export default function NewPetPage() {
         )}
 
         <form onSubmit={onSubmit} className="mt-5 space-y-4">
+          <PhotoPicker value={photo} onChange={setPhoto} emoji="🐶" />
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="field-label" htmlFor="name">Pet’s name</label>

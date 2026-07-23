@@ -1,4 +1,5 @@
 import { one, type Pet } from "@/lib/db";
+import { PetAvatar } from "@/components/PetAvatar";
 
 export const dynamic = "force-dynamic";
 
@@ -51,9 +52,7 @@ export default async function FoundPage({ searchParams }: { searchParams: { chip
       {row && row.status === "lost" && (
         <div className="card mt-6 ring-2 ring-paw-200">
           <div className="flex items-center gap-3">
-            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-100 text-3xl">
-              {EMOJI[row.species] || "🐾"}
-            </div>
+            <PetAvatar photoUrl={row.photo_url} emoji={EMOJI[row.species] || "🐾"} size="h-16 w-16" text="text-4xl" />
             <div>
               <p className="text-xl font-bold text-slate-900">{row.name}</p>
               <p className="text-sm text-slate-500">

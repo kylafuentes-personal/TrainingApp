@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { one, run, type Pet } from "@/lib/db";
 import { getSessionOwnerId } from "@/lib/auth";
+import { normalizePhoto } from "@/lib/photos";
 
 /** Load a pet only if it belongs to the current owner. */
 function loadOwnedPet(petId: number, ownerId: number): Promise<Pet | null> {
@@ -24,6 +25,12 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const notes = (body?.notes ?? pet.notes ?? "").toString().trim();
   const microchip_id = (body?.microchip_id ?? pet.microchip_id).toString().trim() || pet.microchip_id;
 
+  // Only touch the photo when the client actually sent the field.
+  const photo = "photo_url" in (body ?? {}) ? normalizePhoto(body.photo_url) : { ok: true as const, value: pet.photo_url };
+  if (!photo.ok) {
+    return NextResponse.json({ error: photo.error }, { status: 400 });
+  }
+
   if (microchip_id !== pet.microchip_id) {
     const taken = await one<{ id: number }>(
       "SELECT id FROM pets WHERE microchip_id = ? AND id != ?",
@@ -37,10 +44,10 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   // Editing details counts as confirming the info is current, so we refresh
   // last_confirmed_at — this clears any 6-month reminder for this pet.
   await run(
-    `UPDATE pets SET name=?, species=?, breed=?, color=?, birthdate=?, notes=?, microchip_id=?,
+    `UPDATE pets SET name=?, species=?, breed=?, color=?, birthdate=?, notes=?, microchip_id=?, photo_url=?,
        last_confirmed_at=datetime('now'), updated_at=datetime('now')
      WHERE id=? AND owner_id=?`,
-    [name, species, breed || null, color || null, birthdate || null, notes || null, microchip_id, petId, ownerId]
+    [name, species, breed || null, color || null, birthdate || null, notes || null, microchip_id, photo.value, petId, ownerId]
   );
 
   return NextResponse.json({ ok: true });

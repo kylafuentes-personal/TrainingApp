@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Pet } from "@/lib/db";
 import { StatusBadge } from "./StatusBadge";
+import { PetAvatar } from "./PetAvatar";
 import { isStale } from "@/lib/reminders";
 
 const EMOJI: Record<string, string> = {
@@ -16,9 +17,7 @@ export function PetCard({ pet }: { pet: Pet }) {
   return (
     <Link href={`/pets/${pet.id}`} className="card block transition hover:-translate-y-0.5 hover:shadow-soft">
       <div className="flex items-center gap-3">
-        <div className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-100 text-3xl">
-          {EMOJI[pet.species] || "🐾"}
-        </div>
+        <PetAvatar photoUrl={pet.photo_url} emoji={EMOJI[pet.species] || "🐾"} />
         <div className="min-w-0">
           <p className="truncate text-lg font-bold text-slate-900">{pet.name}</p>
           <p className="truncate text-sm text-slate-500">
