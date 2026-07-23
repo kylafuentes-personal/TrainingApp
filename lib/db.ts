@@ -63,20 +63,32 @@ function seed(db: Database.Database) {
     .prepare(
       "INSERT INTO owners (name, email, phone, password_hash) VALUES (?, ?, ?, ?)"
     )
-    .run("Sam Rivera", "demo@petchip.example", "+1 (555) 018-2245", hash);
+    .run("Kyla Fuentes", "demo@petchip.example", "+1 (555) 018-2245", hash);
 
-  db.prepare(
+  const insertPet = db.prepare(
     `INSERT INTO pets (owner_id, name, species, breed, color, birthdate, microchip_id, notes, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
+  );
+  insertPet.run(
     owner.lastInsertRowid,
-    "Biscuit",
+    "Duncan",
     "Dog",
-    "Golden Retriever",
-    "Golden",
+    "Goldendoodle",
+    "Apricot",
     "2021-04-12",
     "985-1120-0043-7781",
     "Loves tennis balls. Slightly afraid of vacuum cleaners.",
+    "safe"
+  );
+  insertPet.run(
+    owner.lastInsertRowid,
+    "Parker",
+    "Dog",
+    "Goldendoodle",
+    "Cream",
+    "2022-08-03",
+    "985-1120-0055-2210",
+    "Best buddies with Duncan. Comes running for cheese.",
     "safe"
   );
 }
