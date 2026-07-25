@@ -355,7 +355,9 @@ function MessagesField({
             value={message.text}
             onChange={(event) => update(index, { text: event.target.value })}
             className="field min-h-10 resize-y py-2"
-            rows={1}
+            // Grows with the message so longer lines aren't clipped, and stays
+            // hand-resizable past that.
+            rows={Math.min(4, Math.ceil((message.text.length || 1) / 28))}
             maxLength={280}
           />
           <button
