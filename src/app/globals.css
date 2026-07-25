@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+/*
+ * Single dark theme. The product is a toy for making loud things, so the shell
+ * stays out of the way: near-black surfaces, one hot accent, and a lime used
+ * only for "this worked" states.
+ */
+:root {
+  --background: #0b0b0f;
+  --surface: #14141b;
+  --surface-2: #1c1c25;
+  --border: #2a2a36;
+  --foreground: #f2f2f5;
+  --muted: #9a9aab;
+  --accent: #ff4d4d;
+  --accent-soft: #ff4d4d1a;
+  --lime: #b6ff3d;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-lime: var(--lime);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * `@utility` (rather than a plain class in @layer components) is what makes
+ * these composable — Tailwind v4 only lets `@apply` reference real utilities.
+ */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@layer components {
+  .btn-primary {
+    @apply btn bg-accent text-white hover:bg-[#ff6363];
+  }
+  .btn-ghost {
+    @apply btn border border-border bg-surface text-foreground hover:bg-surface-2;
+  }
+  .card {
+    @apply rounded-2xl border border-border bg-surface p-6;
+  }
+  .field {
+    @apply w-full rounded-xl border border-border bg-surface-2 px-4 py-2.5 text-sm text-foreground outline-none placeholder:text-muted/60 focus:border-accent;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted;
+  }
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1 text-xs font-medium text-muted;
+  }
+}
